@@ -8,10 +8,11 @@ e quatro chutes iniciais (Campinas, Brasília, Manaus, Londres).
 
 Observações:
     - RTT = 2d/v + b, então o Gauss-Newton é chamado com v_gn = v/2 e b = β / v_gn.
-    - ||δ_k|| mistura graus (Δlat, Δlon) com km (Δβ); nas primeiras
-      iterações o termo Δβ domina a norma.
-
-Uso: python experiments/exp01_convergencia.py
+    - ||δ_k|| mistura graus (Δlat, Δlon) com km (Δβ), e o critério tol_x também:
+      na prática ele exige Δβ < 1 m. Nas primeiras iterações Δβ domina a norma.
+    - ||δ_k|| é o passo calculado, antes do limite max_step_deg do gauss_newton.
+    - Com ruído o resíduo final não é nulo, então a convergência esperada é linear,
+      não quadrática: o histórico traz ||δ_k||/||δ_k-1|| e ||δ_k||/||δ_k-1||².
 """
 
 import csv
@@ -104,19 +105,24 @@ def salvar_resumo_csv(execucoes: List[Dict[str, Any]], caminho: str) -> None:
 
 
 def salvar_historico_csv(execucoes: List[Dict[str, Any]], caminho: str) -> None:
-    campos = ["chute_nome", "k", "lat_k", "lon_k", "beta_k_km",
-              "residuo_norma_km", "passo_norma", "cond_G"]
+    campos = ["chute_nome", "k", "lat_k", "lon_k", "beta_k_km", "residuo_norma_km",
+              "passo_norma", "razao_linear", "razao_quadratica", "cond_G"]
     with open(caminho, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(campos)
         for e in execucoes:
+            anterior = None
             for h in e["resultado"].history:
                 th = h["theta"]
+                passo = h["step_norm"]
+                linear = f"{passo / anterior:.3e}" if anterior else ""
+                quadratica = f"{passo / anterior ** 2:.3e}" if anterior else ""
                 w.writerow([
-                    e["nome"], h["iter"], f"{th[0]:.6f}", f"{th[1]:.6f}",
-                    f"{th[2]:.4f}", f"{h['res_norm']:.6e}",
-                    f"{h['step_norm']:.6e}", f"{h['cond_G']:.4f}",
+                    e["nome"], h["iter"] - 1, f"{th[0]:.6f}", f"{th[1]:.6f}",
+                    f"{th[2]:.4f}", f"{h['res_norm']:.6e}", f"{passo:.6e}",
+                    linear, quadratica, f"{h['cond_G']:.4f}",
                 ])
+                anterior = passo
 
 
 def grafico_norma_passo(execucoes: List[Dict[str, Any]], caminho: str) -> None:
@@ -124,9 +130,9 @@ def grafico_norma_passo(execucoes: List[Dict[str, Any]], caminho: str) -> None:
 
     for e, cor in zip(execucoes, CORES):
         r = e["resultado"]
-        ks = [h["iter"] for h in r.history]
+        ks = [h["iter"] - 1 for h in r.history]
         passos = [h["step_norm"] for h in r.history]
-        status = "convergiu" if r.converged else "divergiu"
+        status = "convergiu" if r.converged else "não convergiu"
         rotulo = f"{e['nome']} — {e['dist_inicial_km']:.0f} km ({status}, {r.n_iter} it.)"
         estilo = "-" if r.converged else ":"
         ax.semilogy(ks, passos, estilo, marker="o", color=cor, lw=2, label=rotulo)
@@ -178,11 +184,16 @@ def grafico_trajetoria(servidores: np.ndarray, execucoes: List[Dict[str, Any]],
     ax_g.set_title("Visão global (quadrado = chute inicial)")
 
     _desenhar_trajetorias(ax_z, servidores, execucoes, com_legenda=False)
-    margem = 4.0
-    ax_z.set_xlim(servidores[:, 1].min() - margem, servidores[:, 1].max() + margem)
-    ax_z.set_ylim(servidores[:, 0].min() - margem, servidores[:, 0].max() + margem)
+    ax_z.set_xlim(LON_REAL - 1.5, LON_REAL + 1.5)
+    ax_z.set_ylim(LAT_REAL - 1.5, LAT_REAL + 1.5)
+    convergidas = [e for e in execucoes if e["resultado"].converged]
+    if convergidas:
+        r = convergidas[0]["resultado"]
+        ax_z.scatter(r.lon, r.lat, marker="X", s=160, c="k", zorder=7,
+                     label=f"Estimativa final ({convergidas[0]['erro_final_km']:.1f} km do alvo)")
+        ax_z.legend(fontsize=9, loc="lower right")
     ax_z.set_aspect("equal", adjustable="box")
-    ax_z.set_title("Zoom na região da rede de servidores")
+    ax_z.set_title("Zoom de ±1,5° em São Paulo (chegada das trajetórias)")
 
     fig.suptitle("Exp01 — Trajetórias do Gauss-Newton a partir de cada chute inicial",
                  fontsize=12)
@@ -196,9 +207,10 @@ def main() -> None:
 
     rede = generate_synthetic_network(LAT_REAL, LON_REAL, n_servers=N_SERVIDORES,
                                       radius_km=RAIO_KM, geometry=GEOMETRIA, seed=SEED)
+    # Semente diferente da rede: com a mesma, ruído e geometria viriam do mesmo fluxo aleatório
     rtt = simulate_rtt(rede, LAT_REAL, LON_REAL, target_b_ms=B_REAL_MS,
                        v_km_per_ms=V_KM_POR_MS, noise_std_ms=SIGMA_MS,
-                       noise_type="gaussian", seed=SEED)
+                       noise_type="gaussian", seed=SEED + 1)
     servidores = servers_to_array(rede)
 
     print("=== Exp01 — Convergência do Gauss-Newton ===")

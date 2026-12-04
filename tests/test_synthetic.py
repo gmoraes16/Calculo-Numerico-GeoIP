@@ -116,7 +116,7 @@ def test_tipo_de_ruido_invalido():
 
 @pytest.mark.parametrize("seed", [0, 1, 2, 42])
 def test_geometria_ruim_tem_kappa_e_pdop_maiores(seed):
-    """'bad' deve ter κ_2(G) e PDOP pelo menos 10x maiores que 'good'."""
+    """Margem de 10x é folgada: com setor de 20° a razão fica na casa das centenas."""
     boa = generate_synthetic_network(LAT_SP, LON_SP, radius_km=2500.0,
                                      geometry="good", seed=seed)
     ruim = generate_synthetic_network(LAT_SP, LON_SP, radius_km=2500.0,

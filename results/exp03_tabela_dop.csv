@@ -1,0 +1,4 @@
+geometria,pdop,gdop,tdop,cond2,erro_previsto_km,erro_rms_km,erro_mediano_km,erro_max_km,erro_rms_convergidos_km,taxa_convergencia_pct
+Boa (360°),0.710,0.793,0.354,1.48,35.5,34.5,27.6,79.0,34.5,100.0
+Unilateral (leque 50°),14.294,19.810,13.716,77.99,714.7,1016.7,538.4,4224.4,1036.9,93.5
+Quase colinear,13.903,13.909,0.412,39.32,695.2,328.6,236.1,1255.7,306.2,58.0

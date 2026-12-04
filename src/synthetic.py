@@ -8,7 +8,7 @@ Para os dois baterem, chame gauss_newton() com v_gn = v/2
 (velocidade_gauss_newton) e recupere o viés como b = β / v_gn.
 """
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple, Union
 import os
 import sys
 
@@ -17,6 +17,8 @@ import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from src.geo import haversine, RAIO_TERRA_KM
+
+Servidores = Union[Sequence[Tuple[float, float, str]], np.ndarray]
 
 SETOR_GEOMETRIA_RUIM_DEG = 20.0
 FORMA_LOGNORMAL = 0.5
@@ -27,9 +29,9 @@ def velocidade_gauss_newton(v_km_per_ms: float = 100.0) -> float:
     return v_km_per_ms / 2.0
 
 
-def servers_to_array(servers: List[Tuple[float, float, str]]) -> np.ndarray:
+def servers_to_array(servers: Servidores) -> np.ndarray:
     """
-    Converte [(lat, lon, nome), ...] em array (m, 2).
+    Converte [(lat, lon, nome), ...] (ou um array (m, 2)) em array (m, 2).
     Necessário porque model.converter_servidores() não aceita tuplas com nome.
     """
     return np.array([[float(s[0]), float(s[1])] for s in servers], dtype=float)
@@ -73,7 +75,7 @@ def generate_synthetic_network(
         'bad' : azimutes concentrados num setor de 20° (quase colineares vistos
                 do alvo), distâncias entre 30% e 100% do raio.
 
-    Retorna [(lat_i, lon_i, 'Servidor_i'), ...].
+    Retorna [(lat, lon, 'Servidor_01'), (lat, lon, 'Servidor_02'), ...].
     """
     if n_servers < 3:
         raise ValueError("n_servers deve ser >= 3 (θ = [lat, lon, β] tem 3 incógnitas).")
@@ -108,7 +110,7 @@ def generate_synthetic_network(
 
 
 def simulate_rtt(
-    servers: List[Tuple[float, float, str]],
+    servers: Servidores,
     target_lat: float,
     target_lon: float,
     target_b_ms: float = 5.0,
